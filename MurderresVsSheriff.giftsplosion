@@ -1,0 +1,114 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local CollectEvent = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Networking"):WaitForChild("RE/Holiday/CollectHuntGift")
+
+local ZenithUI = loadstring(game:HttpGet(
+	"https://raw.githubusercontent.com/JustAScriptAoi/TestOnly/refs/heads/LOL/ZenithLibrary.lua"
+))()
+
+local Window = ZenithUI:CreateWindow({
+	Title = "Murderres and Sheriff X Giftsplosion",
+	Author = "FhriiX7",
+	Icon = "snowflake",
+	Theme = "NewYear",
+	Width = 520,
+	Height = 420,
+})
+
+Window:AddNotify({
+	Title = "Welcome",
+	Text = "loaded script | rblx event",
+	UseIcon = true,
+	Icon = "check",
+	StartedNotify = 0,
+	EndedNotify = 4,
+})
+
+local MainTab = Window:AddTab({ Name = "Main", Icon = "snowflake" })
+
+local AutoCollect = false
+local TweenSpeed = 50
+local ActiveTween = nil
+
+local function getRoot()
+	local char = LocalPlayer.Character
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getGiftPosition(gift)
+	if gift:IsA("BasePart") then
+		return gift.Position
+	elseif gift:IsA("Model") then
+		return gift:GetPivot().Position
+	end
+	local part = gift:FindFirstChildWhichIsA("BasePart", true)
+	return part and part.Position
+end
+
+local function tweenTo(position)
+	local root = getRoot()
+	if not root then
+		return false
+	end
+	local target = CFrame.new(position + Vector3.new(0, 3, 0))
+	local distance = (root.Position - target.Position).Magnitude
+	local time = math.max(distance / TweenSpeed, 0.05)
+	ActiveTween = TweenService:Create(root, TweenInfo.new(time, Enum.EasingStyle.Linear), {CFrame = target})
+	ActiveTween:Play()
+	ActiveTween.Completed:Wait()
+	ActiveTween = nil
+	return true
+end
+
+local function collectGift(index)
+	local folder = workspace:FindFirstChild("HuntGiftsClient")
+	if not folder then
+		return
+	end
+	local gift = folder:FindFirstChild(tostring(index))
+	if not gift then
+		return
+	end
+	local position = getGiftPosition(gift)
+	if not position then
+		return
+	end
+	if tweenTo(position) then
+		task.wait(0.15)
+		CollectEvent:FireServer(tostring(index))
+		task.wait(0.2)
+	end
+end
+
+local function collectAll()
+	for i = 1, 15 do
+		if not AutoCollect then
+			break
+		end
+		collectGift(i)
+	end
+end
+
+MainTab:AddToggle({
+	Name = "Auto Collect Gift Box",
+	Default = false,
+	Callback = function(Value)
+		AutoCollect = Value
+		if not Value and ActiveTween then
+			ActiveTween:Cancel()
+			ActiveTween = nil
+		end
+	end,
+})
+
+task.spawn(function()
+	while true do
+		if AutoCollect then
+			collectAll()
+		end
+		task.wait(0.1)
+	end
+end)

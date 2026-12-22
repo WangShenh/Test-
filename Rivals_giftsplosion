@@ -1,0 +1,300 @@
+local ZenithUI = loadstring(game:HttpGet(
+	"https://raw.githubusercontent.com/JustAScriptAoi/TestOnly/refs/heads/LOL/ZenithLibrary.lua"
+))()
+
+if _G.RivalsGiftplosion and type(_G.RivalsGiftplosion.Unload) == "function" then
+	pcall(_G.RivalsGiftplosion.Unload)
+end
+
+local HUB = { conns = {}, dead = false }
+_G.RivalsGiftplosion = HUB
+
+local function track(conn)
+	table.insert(HUB.conns, conn)
+	return conn
+end
+
+local Window = ZenithUI:CreateWindow({
+	Title = "Rivals X Giftplosion",
+	Author = "FhriiX7",
+	Icon = "snowflake",
+	Theme = "Christmas",
+	Width = 520,
+	Height = 420,
+})
+
+pcall(function()
+	if type(ZenithUI.SetTheme) == "function" then
+		ZenithUI:SetTheme("Christmas")
+	elseif type(Window.SetTheme) == "function" then
+		Window:SetTheme("Christmas")
+	end
+end)
+
+Window:AddNotify({
+	Title = "Rivals X Giftplosion",
+	Text = "Christmas combat module loaded",
+	UseIcon = true,
+	Icon = "snowflake",
+	StartedNotify = 0,
+	EndedNotify = 3,
+})
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local FighterController, SpectateController, RageUtil, RageEnum, UseItemR
+local rageReady = false
+do
+	local ok1, fc = pcall(require, LocalPlayer.PlayerScripts.Controllers.FighterController)
+	if ok1 then FighterController = fc end
+
+	local ok2, sc = pcall(require, LocalPlayer.PlayerScripts.Controllers:WaitForChild("SpectateController", 5))
+	if ok2 then SpectateController = sc end
+
+	local ok3, u = pcall(require, ReplicatedStorage.Modules.Utility)
+	if ok3 then RageUtil = u end
+
+	local ok4, el = pcall(require, ReplicatedStorage.Modules.EnumLibrary)
+	if ok4 then RageEnum = el end
+
+	local fighter = ReplicatedStorage:FindFirstChild("Remotes")
+		and ReplicatedStorage.Remotes:FindFirstChild("Replication")
+		and ReplicatedStorage.Remotes.Replication:FindFirstChild("Fighter")
+	if fighter then
+		UseItemR = fighter:FindFirstChild("UseItem")
+	end
+
+	rageReady = FighterController ~= nil
+		and SpectateController ~= nil
+		and RageUtil ~= nil
+		and RageEnum ~= nil
+		and UseItemR ~= nil
+end
+
+local cfg = {
+	enabled = false,
+	autoShoot = false,
+	hitPart = "Head",
+	weaponSlot = "Melee",
+	burst = 1,
+	fireDelayMs = 1,
+	maxDist = 500,
+	teamCheck = true,
+}
+
+local SLOT_NUM = {
+	Primary = 1,
+	Secondary = 2,
+	Melee = 3,
+}
+
+local equipLoopAlive = true
+task.spawn(function()
+	while equipLoopAlive do
+		task.wait(1)
+		if HUB.dead then break end
+		if cfg.enabled and FighterController and FighterController.LocalFighter then
+			pcall(function()
+				FighterController.LocalFighter:EquipItem(SLOT_NUM[cfg.weaponSlot] or 3)
+			end)
+		end
+	end
+end)
+
+local function IsEnemy(player)
+	if player == LocalPlayer then return false end
+	if not cfg.teamCheck then return true end
+
+	if SpectateController and SpectateController.CurrentDuelSubject then
+		local duel = SpectateController.CurrentDuelSubject
+		local localDueler = duel and duel:GetDueler(LocalPlayer)
+		local localTeam = localDueler and localDueler:Get("TeamID") or nil
+		if localTeam and duel and duel.Duelers then
+			for _, dueler in duel.Duelers do
+				if dueler.Player == player then
+					return dueler:Get("TeamID") ~= localTeam
+				end
+			end
+		end
+	end
+
+	local pTeam = player:GetAttribute("TeamID")
+	local lTeam = LocalPlayer:GetAttribute("TeamID")
+	if pTeam and lTeam then
+		return pTeam ~= lTeam
+	end
+	return true
+end
+
+local function GetClosestTarget()
+	local char = LocalPlayer.Character
+	local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return nil, nil, nil end
+
+	local bestPlayer, bestRoot, bestHead
+	local bestDist = cfg.maxDist
+
+	for _, player in Players:GetPlayers() do
+		if IsEnemy(player) then
+			local pChar = player.Character
+			local pRoot = pChar and pChar:FindFirstChild("HumanoidRootPart")
+			local pHead = pChar and pChar:FindFirstChild("Head")
+			local pHum = pChar and pChar:FindFirstChildOfClass("Humanoid")
+			if pRoot and pHead and pHum and pHum.Health > 0 then
+				local dist = (myRoot.Position - pRoot.Position).Magnitude
+				if dist < bestDist then
+					bestDist = dist
+					bestPlayer = player
+					bestRoot = pRoot
+					bestHead = pHead
+				end
+			end
+		end
+	end
+
+	return bestPlayer, bestRoot, bestHead
+end
+
+local function ResolveHitPart(char, fallbackHead)
+	if cfg.hitPart == "Torso" then
+		return char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or fallbackHead
+	elseif cfg.hitPart == "Random" then
+		if math.random(1, 3) == 1 then
+			return fallbackHead
+		end
+		return char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or fallbackHead
+	end
+	return fallbackHead
+end
+
+local lastFire = 0
+track(RunService.Heartbeat:Connect(function()
+	if HUB.dead or not cfg.enabled or not rageReady then return end
+
+	if not cfg.autoShoot then
+		if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+			return
+		end
+	end
+
+	local targetPlayer, targetRoot, targetHead = GetClosestTarget()
+	if not targetPlayer or not targetRoot or not targetHead then return end
+
+	local localFighter = FighterController and FighterController.LocalFighter
+	local item = localFighter and localFighter.EquippedItem
+	if not item then return end
+
+	local hitPart = ResolveHitPart(targetPlayer.Character, targetHead)
+	if not hitPart then return end
+
+	local delaySec = math.max(cfg.fireDelayMs, 0.5) / 1000
+	local burstCount = math.max(1, math.floor(cfg.burst or 1))
+
+	for _ = 1, burstCount do
+		if tick() - lastFire < delaySec then return end
+		lastFire = tick()
+
+		local originPos = targetRoot.Position
+		local targetPos = hitPart.Position
+		local aimCF = CFrame.lookAt(originPos, targetPos)
+		local targetCF = hitPart.CFrame
+		local objSpaceOffset = targetCF:ToObjectSpace(CFrame.new(targetPos))
+
+		local cameradata = {}
+		cameradata[utf8.char(1)] = {
+			[utf8.char(0)] = RageUtil:EncodeCFrame(aimCF),
+			[utf8.char(1)] = RageUtil:EncodeCFrame(targetCF),
+			[utf8.char(2)] = hitPart,
+			[utf8.char(3)] = RageUtil:EncodeCFrame(objSpaceOffset),
+		}
+
+		local okFire = pcall(function()
+			UseItemR:FireServer(
+				item:Get("ObjectID"),
+				RageEnum:ToEnum("StartShooting"),
+				cameradata,
+				nil
+			)
+		end)
+		if not okFire then return end
+	end
+end))
+
+local CombatTab = Window:AddTab({ Name = "Combat", Icon = "snowflake" })
+
+CombatTab:AddToggle({
+	Name = "Enable",
+	Default = false,
+	Callback = function(v)
+		cfg.enabled = v
+		if v and not rageReady then
+			Window:AddNotify({
+				Title = "Rivals X Giftplosion",
+				Text = "Controllers/modules not found",
+				UseIcon = true,
+				Icon = "alert-triangle",
+				StartedNotify = 0,
+				EndedNotify = 3,
+			})
+		end
+	end,
+})
+
+CombatTab:AddToggle({
+	Name = "Auto Shoot",
+	Default = false,
+	Callback = function(v)
+		cfg.autoShoot = v
+	end,
+})
+
+CombatTab:AddDropdown({
+	Name = "Hit Part",
+	Options = { "Head", "Torso", "Random" },
+	Default = "Head",
+	Callback = function(v)
+		cfg.hitPart = type(v) == "table" and v[1] or v
+	end,
+})
+
+CombatTab:AddDropdown({
+	Name = "Weapon Slot",
+	Options = { "Primary", "Secondary", "Melee" },
+	Default = "Melee",
+	Callback = function(v)
+		cfg.weaponSlot = type(v) == "table" and v[1] or v
+	end,
+})
+
+CombatTab:AddSlider({
+	Name = "Burst Shots",
+	Min = 1,
+	Max = 10,
+	Default = 1,
+	Callback = function(v)
+		cfg.burst = v
+	end,
+})
+
+function HUB.Unload()
+	if HUB.dead then return end
+	HUB.dead = true
+	cfg.enabled = false
+	equipLoopAlive = false
+	for _, conn in ipairs(HUB.conns) do
+		pcall(function() conn:Disconnect() end)
+	end
+	table.clear(HUB.conns)
+	pcall(function()
+		if Window.Destroy then
+			Window:Destroy()
+		elseif ZenithUI.Destroy then
+			ZenithUI:Destroy()
+		end
+	end)
+end

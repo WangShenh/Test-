@@ -1,0 +1,127 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local ZenithUI = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/JustAScriptAoi/TestOnly/refs/heads/LOL/ZenithLibrary.lua"
+))()
+
+local Window = ZenithUI:CreateWindow({
+    Title = "Steal A Brainrot X Giftsplosion",
+    Author = "FhriiX7",
+    Icon = "snowflake",
+    Theme = "NewYear",
+    Width = 520,
+    Height = 420,
+})
+
+Window:AddNotify({
+    Title = "Welcome",
+    Text = "loaded script | free members",
+    UseIcon = true,
+    Icon = "check",
+    StartedNotify = 0,
+    EndedNotify = 4,
+})
+
+local MainTab = Window:AddTab({
+    Name = "Main",
+    Icon = "snowflake"
+})
+
+local autoPrompt = false
+
+local function getCollectZonePos()
+    local fuseMachine = Workspace:FindFirstChild("FuseMachine")
+    local models = fuseMachine and fuseMachine:FindFirstChild("Models")
+    local christmas = models and models:FindFirstChild("Christmas")
+    local collectZone = christmas and christmas:FindFirstChild("CollectZone")
+
+    if not collectZone then
+        return nil
+    end
+
+    if collectZone:IsA("BasePart") then
+        return collectZone.Position + Vector3.new(0, 3, 0)
+    end
+
+    if collectZone:IsA("Model") then
+        local pivot = collectZone:GetPivot()
+        return pivot.Position + Vector3.new(0, 3, 0)
+    end
+
+    return nil
+end
+
+local function tpToFuse()
+    local pos = getCollectZonePos()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+
+    if pos and root then
+        root.CFrame = CFrame.new(pos)
+    end
+end
+
+local function getFusePrompt()
+    local fuseMachine = Workspace:FindFirstChild("FuseMachine")
+    local promptFolder = fuseMachine and fuseMachine:FindFirstChild("Prompt")
+    local prompt = promptFolder and promptFolder:FindFirstChild("ProximityPrompt")
+
+    if prompt and prompt:IsA("ProximityPrompt") then
+        return prompt
+    end
+
+    return nil
+end
+
+local function fireFusePrompt()
+    local prompt = getFusePrompt()
+
+    if not prompt then
+        return
+    end
+
+    if typeof(fireproximityprompt) == "function" then
+        pcall(fireproximityprompt, prompt)
+    end
+end
+
+MainTab:AddToggle({
+    Name = "Auto ProximityPrompt",
+    Default = false,
+    Callback = function(Value)
+        autoPrompt = Value
+    end,
+})
+
+MainTab:AddButton({
+    Name = "Go to Fuse",
+    Callback = function()
+        tpToFuse()
+    end,
+})
+
+MainTab:AddButton({
+    Name = "Open Fuse",
+    Callback = function()
+        fireFusePrompt()
+    end,
+})
+
+local lastFire = 0
+
+RunService.Heartbeat:Connect(function()
+    if not autoPrompt then
+        return
+    end
+
+    if os.clock() - lastFire < 0.25 then
+        return
+    end
+
+    lastFire = os.clock()
+    fireFusePrompt()
+end)

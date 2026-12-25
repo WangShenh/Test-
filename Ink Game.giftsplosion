@@ -1,0 +1,168 @@
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+
+local autoWalkEnabled, autoWalkSid = false, 0
+local velocitySpeed = 30
+local velocityEnabled, velocitySid = false, 0
+
+local function getCharRig(char)
+	if not char then return nil end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hrp and hum and hrp:IsA("BasePart") and hum.Health > 0 then
+		return hrp, hum
+	end
+	return nil
+end
+
+local function getModelPart(model)
+	if not model or not model.Parent or not model:IsA("Model") then
+		return nil
+	end
+	if model.PrimaryPart then
+		return model.PrimaryPart
+	end
+	return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function getNearestItem(position, ignored)
+	local folder = Workspace:FindFirstChild("Effects")
+	if not folder then return nil end
+
+	local nearest, nearestPart, nearestDist = nil, nil, math.huge
+	for _, child in ipairs(folder:GetChildren()) do
+		local part = getModelPart(child)
+		if part and (not ignored[child] or os.clock() >= ignored[child]) then
+			local dist = (part.Position - position).Magnitude
+			if dist < nearestDist then
+				nearest, nearestPart, nearestDist = child, part, dist
+			end
+		end
+	end
+	return nearest, nearestPart
+end
+
+local function stopWalking()
+	local hrp, hum = getCharRig(LocalPlayer.Character)
+	if hrp and hum then
+		hum:MoveTo(hrp.Position)
+	end
+end
+
+local function runAutoWalk(sid)
+	local ignored = setmetatable({}, { __mode = "k" })
+	local target, bestDist, lastProgress = nil, math.huge, os.clock()
+
+	while autoWalkEnabled and autoWalkSid == sid do
+		pcall(function()
+			local hrp, hum = getCharRig(LocalPlayer.Character)
+			if not (hrp and hum) then return end
+
+			local item, part = getNearestItem(hrp.Position, ignored)
+			if not item then
+				target = nil
+				return
+			end
+
+			if item ~= target then
+				target, bestDist, lastProgress = item, math.huge, os.clock()
+			end
+
+			hum:MoveTo(part.Position)
+
+			local offset = part.Position - hrp.Position
+			local flatDist = Vector3.new(offset.X, 0, offset.Z).Magnitude
+
+			if flatDist < bestDist - 1 then
+				bestDist, lastProgress = flatDist, os.clock()
+			end
+
+			local stuckTime = os.clock() - lastProgress
+			if stuckTime > 1 and flatDist > 3 then
+				hum.Jump = true
+			end
+
+			if stuckTime > 5 then
+				ignored[item] = os.clock() + 15
+				target = nil
+			end
+		end)
+
+		task.wait(0.15)
+	end
+end
+
+local function runVelocitySpeed(sid)
+	while velocityEnabled and velocitySid == sid do
+		pcall(function()
+			local hrp, hum = getCharRig(LocalPlayer.Character)
+			if not (hrp and hum) then return end
+
+			local moveDir = hum.MoveDirection
+			local vel = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(
+				moveDir.X * velocitySpeed,
+				vel.Y,
+				moveDir.Z * velocitySpeed
+			)
+		end)
+
+		RunService.Heartbeat:Wait()
+	end
+end
+
+local Window = Rayfield:CreateWindow({
+	Name = "[GIFTSPLOSION] Ink Game",
+	LoadingTitle = "[GIFTSPLOSION] Ink Game",
+	LoadingSubtitle = "Loading...",
+	ConfigurationSaving = {
+		Enabled = false
+	},
+	KeySystem = false
+})
+
+local MainTab = Window:CreateTab("Main", "house")
+
+MainTab:CreateToggle({
+	Name = "Auto Walk To Ornament",
+	CurrentValue = false,
+	Flag = "AutoWalk",
+	Callback = function(value)
+		autoWalkEnabled = value == true
+		autoWalkSid += 1
+		if autoWalkEnabled then
+			task.spawn(runAutoWalk, autoWalkSid)
+		else
+			stopWalking()
+		end
+	end
+})
+
+MainTab:CreateSlider({
+	Name = "Speed",
+	Range = { 20, 100 },
+	Increment = 1,
+	CurrentValue = velocitySpeed,
+	Flag = "VelocitySpeedSlider",
+	Callback = function(value)
+		velocitySpeed = math.clamp(tonumber(value) or 30, 20, 100)
+	end
+})
+
+MainTab:CreateToggle({
+	Name = "Velocity Speed",
+	CurrentValue = false,
+	Flag = "VelocitySpeed",
+	Callback = function(value)
+		velocityEnabled = value == true
+		velocitySid += 1
+		if velocityEnabled then
+			task.spawn(runVelocitySpeed, velocitySid)
+		end
+	end
+})

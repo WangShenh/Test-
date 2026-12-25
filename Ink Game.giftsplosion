@@ -117,8 +117,8 @@ local function runVelocitySpeed(sid)
 end
 
 local Window = Rayfield:CreateWindow({
-	Name = "[GIFTSPLOSION] Ink Game",
-	LoadingTitle = "[GIFTSPLOSION] Ink Game",
+	Name = "Ink Game",
+	LoadingTitle = "Ink Game",
 	LoadingSubtitle = "Loading...",
 	ConfigurationSaving = {
 		Enabled = false

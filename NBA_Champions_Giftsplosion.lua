@@ -3,7 +3,7 @@
     Qualifying Reward:
       Score 50 Team Points in live matches -> Claim Step 1 -> Badge 45361759079869
       ("NBA Champions Giftsplosion") -> Unlocks Free UGC "Champions Belt" in Giftsplosion Hub.
-    Credit: @BaconBossScripts on YouTube
+    ok
 ]]
 
 local SCRIPT_ID = "NBAChampionsGiftsplosionHub"

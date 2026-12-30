@@ -1,4 +1,3 @@
---!nocheck
 --[[
     NBA Champions Basketball — Giftsplosion 2026 Free UGC Hub
     Qualifying Reward:
@@ -783,7 +782,7 @@ CreditLbl.AnchorPoint = Vector2.new(0.5, 1)
 CreditLbl.Position = UDim2.new(0.5, 0, 1, -8)
 CreditLbl.Size = UDim2.new(1, -20, 0, 20)
 CreditLbl.ZIndex = 16
-applyTextStyle(CreditLbl, "Credit: @BaconBossScripts on YouTube", 11, Theme.Colors.Gold, 1.6, true)
+applyTextStyle(CreditLbl, "Credit: @FhriiX7/FhriiXPloit on YouTube", 11, Theme.Colors.Gold, 1.6, true)
 CreditLbl.Parent = MainCard
 
 local layoutIdx = 0
